@@ -1083,6 +1083,7 @@ class OnboardingActivity : BaseActivity() {
                 nextPlayProfiles.markUsed(current.id, target)
                 settings.commit()
                 startActivity(Intent(this@OnboardingActivity, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_LAUNCH_SOURCE, MainActivity.LAUNCH_SOURCE_BLUETOOTH)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 finish()
             }
