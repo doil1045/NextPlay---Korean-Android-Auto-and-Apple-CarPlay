@@ -14,6 +14,7 @@ class OnboardingStepPolicyTest {
             showsExternalGps = true,
         )
         assertFalse(OnboardingStepPolicy.STEP_CARPLAY in visible)
+        assertTrue(OnboardingStepPolicy.STEP_PROFILES in visible)
         assertTrue(OnboardingStepPolicy.STEP_PLATFORM in visible)
         assertTrue(OnboardingStepPolicy.STEP_DPI in visible)
         assertTrue(OnboardingStepPolicy.STEP_GPS in visible)
