@@ -1,4 +1,7 @@
 <resources>
+    <string name="nextplay_safety_warning"><![CDATA[실제 교통법규를 준수하여 운전해 주십시오.<br/><br/>운전 중 멀티미디어 화면에 대한 계속적인 주시는 심각한 교통 사고를 유발할 수 있으므로 모든 조작은 반드시 정지시에만 수행해주십시오.<br/><br/>항법 장치에 의해 경로안내를 받을 때에도 반드시 실제의 교통법규를 준수하여 운전하셔야 합니다.<br/><br/>운전중에는 안전을 위해 안전벨트를 착용하십시오. 미착용시 범칙금이 부과됩니다.]]></string>
+    <string name="nextplay_safety_accept">동의함</string>
+    <string name="nextplay_safety_accept_countdown">동의함 (%1$d초)</string>
     <string name="hct_aa_wake_not_sent">연결 상태가 바뀌어 휴대전화 재연결을 시작하지 않았습니다. 현재 연결 처리가 끝난 뒤 다시 시도해 주세요.</string>
     <string name="aaudio_output">AAudio 출력</string>
     <string name="aaudio_output_description">AAudio로 저지연 미디어 출력을 시도합니다. AAudio를 사용할 수 없으면 AudioTrack을 자동으로 사용합니다.</string>
