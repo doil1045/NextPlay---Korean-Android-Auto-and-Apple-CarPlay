@@ -1968,6 +1968,7 @@ class OnboardingActivity : BaseActivity() {
         /** The verdict box's wash: enough to tell pass from fail, light enough for its text. */
         private const val SUMMARY_WASH_ALPHA = 0x24
         private const val STEP_SAFETY = com.andrerinas.openheadunit.utils.OnboardingStepPolicy.STEP_SAFETY
+        private const val STEP_PROFILES = com.andrerinas.openheadunit.utils.OnboardingStepPolicy.STEP_PROFILES
         private const val STEP_PLATFORM = com.andrerinas.openheadunit.utils.OnboardingStepPolicy.STEP_PLATFORM
         private const val STEP_CONNECTION = com.andrerinas.openheadunit.utils.OnboardingStepPolicy.STEP_CONNECTION
         private const val STEP_CARPLAY = com.andrerinas.openheadunit.utils.OnboardingStepPolicy.STEP_CARPLAY
