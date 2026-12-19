@@ -1052,7 +1052,9 @@ class OnboardingActivity : BaseActivity() {
             .setPositiveButton("등록") { _, _ ->
                 val added = runCatching { nextPlayProfiles.addDevice(selected.id, address.text?.toString().orEmpty()) }.isSuccess
                 Toast.makeText(this, if (added) "휴대폰을 등록했습니다." else "올바른 블루투스 MAC 주소를 입력해 주세요.", Toast.LENGTH_LONG).show()
+                applySelectedProfilePhone()
                 renderNextPlayProfiles()
+                if (added) scheduleProfileAutoConnectIfEligible()
             }.show()
     }
 
