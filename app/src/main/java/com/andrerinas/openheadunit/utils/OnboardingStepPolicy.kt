@@ -7,7 +7,8 @@ package com.andrerinas.openheadunit.utils
 object OnboardingStepPolicy {
     const val STEP_WELCOME = 0
     const val STEP_SAFETY = 1
-    const val STEP_PLATFORM = 2
+    const val STEP_PROFILES = 2
+    const val STEP_PLATFORM = 3
     const val STEP_CONNECTION = 3
     const val STEP_CARPLAY = 4
     const val STEP_VIDEO = 5
@@ -21,7 +22,7 @@ object OnboardingStepPolicy {
     const val STEP_VEHICLE = 13
     const val STEP_PERMISSIONS = 14
     const val STEP_READY = 15
-    const val STEP_COUNT = 16
+    const val STEP_COUNT = 17
 
     fun isHidden(
         step: Int,
