@@ -298,6 +298,7 @@ class OnboardingActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        cancelProfileAutoConnect()
         super.onPause()
         audioStep?.onPause()
         // A codec and a surface must not outlive the visible wizard. The result is lost, which is
@@ -916,6 +917,7 @@ class OnboardingActivity : BaseActivity() {
                 setOnClickListener {
                     cancelProfileAutoConnect()
                     nextPlayProfiles.select(profile.id)
+                    applySelectedProfilePhone()
                     renderNextPlayProfiles()
                     scheduleProfileAutoConnectIfEligible()
                 }
@@ -962,6 +964,7 @@ class OnboardingActivity : BaseActivity() {
                 if (created == null) Toast.makeText(this, "프로필 이름을 입력해 주세요.", Toast.LENGTH_SHORT).show()
                 else {
                     nextPlayProfiles.select(created.id)
+                    applySelectedProfilePhone()
                     renderNextPlayProfiles()
                 }
             }
@@ -970,11 +973,12 @@ class OnboardingActivity : BaseActivity() {
 
     private fun showProfileActions(profileId: String) {
         val profile = nextPlayProfiles.all().firstOrNull { it.id == profileId } ?: return
-        val actions = arrayOf("이름 및 아이콘 변경", "프로필 삭제")
+        val actions = arrayOf("등록 휴대폰 관리", "이름 및 아이콘 변경", "프로필 삭제")
         MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
             .setTitle(profile.name)
             .setItems(actions) { _, which ->
-                if (which == 0) showEditProfileDialog(profile)
+                if (which == 0) showManagePhonesDialog(profile)
+                else if (which == 1) showEditProfileDialog(profile)
                 else MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
                     .setTitle("프로필 삭제")
                     .setMessage("${profile.name} 프로필을 삭제할까요? 등록된 휴대폰 정보도 함께 삭제됩니다.")
@@ -984,6 +988,35 @@ class OnboardingActivity : BaseActivity() {
                         renderNextPlayProfiles()
                     }.show()
             }.show()
+    }
+
+
+    private fun showManagePhonesDialog(profile: com.andrerinas.openheadunit.utils.NextPlayProfiles.Profile) {
+        val current = nextPlayProfiles.all().firstOrNull { it.id == profile.id } ?: return
+        if (current.devices.isEmpty()) {
+            Toast.makeText(this, "등록된 휴대폰이 없습니다.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
+            .setTitle("등록 휴대폰 · 길게 눌러 삭제")
+            .setItems(current.devices.toTypedArray()) { _, which ->
+                val address = current.devices[which]
+                MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
+                    .setMessage("$address 휴대폰 등록을 해제할까요?")
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton("삭제") { _, _ ->
+                        nextPlayProfiles.removeDevice(profile.id, address)
+                        applySelectedProfilePhone()
+                        renderNextPlayProfiles()
+                    }.show()
+            }.show()
+    }
+
+    private fun applySelectedProfilePhone() {
+        val profile = nextPlayProfiles.all().firstOrNull { it.id == nextPlayProfiles.selectedId() }
+        val address = profile?.lastUsedDevice?.takeIf { it in profile.devices } ?: profile?.devices?.firstOrNull().orEmpty()
+        settings.bluetoothAddress = address
+        settings.commit()
     }
 
     private fun showEditProfileDialog(profile: com.andrerinas.openheadunit.utils.NextPlayProfiles.Profile) {
@@ -1038,7 +1071,7 @@ class OnboardingActivity : BaseActivity() {
             override fun onFinish() {
                 profileAutoConnectCountdown = null
                 profileAutoConnectScheduled = false
-                if (step != STEP_PROFILES || isFinishing || isDestroyed) return
+                if (step != STEP_PROFILES || isFinishing) return
                 val current = nextPlayProfiles.all().firstOrNull { it.id == nextPlayProfiles.selectedId() } ?: return
                 val target = current.lastUsedDevice?.takeIf { it in current.devices } ?: current.devices.firstOrNull() ?: return
                 // Feed the selected profile's most recently used paired phone into the app's
