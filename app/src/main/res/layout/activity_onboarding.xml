@@ -106,6 +106,57 @@
             </LinearLayout>
         </ScrollView>
 
+        <!-- Step 2: NextPlay profiles -->
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingBottom="24dp"
+            android:clipToPadding="false">
+            <LinearLayout
+                android:id="@+id/onb_profiles_root"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="프로필 선택"
+                    android:textAppearance="?attr/textAppearanceHeadline5"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="프로필마다 휴대폰 연결 정보를 따로 저장합니다. 선택 후 5초 동안 조작이 없으면 등록된 휴대폰 연결을 시도합니다."
+                    android:textAppearance="?attr/textAppearanceBody2" />
+                <LinearLayout
+                    android:id="@+id/onb_profiles_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/onb_profile_create"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="새 프로필 만들기" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/onb_profile_add_phone"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="선택한 프로필에 휴대폰 등록" />
+                <TextView
+                    android:id="@+id/onb_profile_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textAppearance="?attr/textAppearanceCaption" />
+            </LinearLayout>
+        </ScrollView>
+
         <!-- Step 2: Platform (Android Auto / Apple CarPlay / Both) -->
         <ScrollView
             android:layout_width="match_parent"
