@@ -750,6 +750,7 @@ class OnboardingActivity : BaseActivity() {
         }
         if (step == STEP_SAFETY) startSafetyConsentCountdown()
         if (step == STEP_PROFILES) {
+            applySelectedProfilePhone()
             renderNextPlayProfiles()
             scheduleProfileAutoConnectIfEligible()
         }
@@ -923,7 +924,7 @@ class OnboardingActivity : BaseActivity() {
                 }
                 setOnLongClickListener {
                     cancelProfileAutoConnect()
-                    if (!profile.guest) showProfileActions(profile.id)
+                    if (profile.guest) showManagePhonesDialog(profile) else showProfileActions(profile.id)
                     true
                 }
             }
