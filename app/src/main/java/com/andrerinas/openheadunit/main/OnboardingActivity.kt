@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CountDownTimer
 import android.text.Html
 import android.util.DisplayMetrics
 import android.view.Gravity
@@ -103,7 +104,8 @@ class OnboardingActivity : BaseActivity() {
     private val restoringSettings: Boolean
         get() = restoreModel.state.value == OnboardingRestoreViewModel.State.Importing
 
-    private var step = 0
+    private var step = STEP_SAFETY
+    private var safetyCountdown: CountDownTimer? = null
     private var isBinding = false
     // The launcher switch asked the system for the home role and the answer is not in yet, so
     // enableCarLauncher is not written until the role is confirmed held (see resolveLauncherRequest).
@@ -172,7 +174,7 @@ class OnboardingActivity : BaseActivity() {
 
         setContentView(R.layout.activity_onboarding)
 
-        step = savedInstanceState?.getInt(KEY_STEP, 0) ?: 0
+        step = (savedInstanceState?.getInt(KEY_STEP, STEP_SAFETY) ?: STEP_SAFETY).let { if (it == 0) STEP_SAFETY else it }
         launcherRequestPending = savedInstanceState?.getBoolean(KEY_LAUNCHER_PENDING, false) ?: false
 
         flipper = findViewById(R.id.onb_flipper)
@@ -308,6 +310,8 @@ class OnboardingActivity : BaseActivity() {
         videoJob?.cancel()
         videoJob = null
         audioStep?.release()
+        safetyCountdown?.cancel()
+        safetyCountdown = null
         super.onDestroy()
     }
 
@@ -395,9 +399,11 @@ class OnboardingActivity : BaseActivity() {
 
         // --- Safety ---
         findViewById<TextView>(R.id.onb_safety_text).text =
-            Html.fromHtml(getString(R.string.disclaimer_text))
+            Html.fromHtml(getString(R.string.nextplay_safety_warning))
         findViewById<MaterialCheckBox>(R.id.onb_safety_accept).apply {
-            isChecked = settings.hasAcceptedDisclaimer
+            isChecked = false
+            isEnabled = false
+            text = getString(R.string.nextplay_safety_accept_countdown, 3)
             setOnCheckedChangeListener { _, checked ->
                 // Persist immediately so "Do it later" works once the terms are accepted.
                 settings.hasAcceptedDisclaimer = checked
@@ -719,7 +725,7 @@ class OnboardingActivity : BaseActivity() {
 
     private fun render() {
         flipper.displayedChild = step
-        backBtn.visibility = if (step == 0) View.INVISIBLE else View.VISIBLE
+        backBtn.visibility = if (step <= STEP_SAFETY) View.INVISIBLE else View.VISIBLE
         // GONE (not INVISIBLE) so its dedicated row collapses on the final step.
         skipBtn.visibility = if (step == STEP_COUNT - 1) View.GONE else View.VISIBLE
         restoreBtn.visibility = if (step == 0) View.VISIBLE else View.GONE
@@ -731,6 +737,7 @@ class OnboardingActivity : BaseActivity() {
             STEP_VIDEO -> videoJob?.isActive != true
             else -> true
         }
+        if (step == STEP_SAFETY) startSafetyConsentCountdown()
         if (step == STEP_CONNECTION) updateConnectionPlatformVisibility()
         if (step == STEP_CARPLAY) updateCarPlayStep()
         if (step == STEP_READY) findViewById<TextView>(R.id.onb_ready_summary).text = summaryText()
@@ -857,6 +864,24 @@ class OnboardingActivity : BaseActivity() {
         CarLauncherManager.isDefaultLauncher(this) -> getString(R.string.onb_summary_launcher_home)
         settings.enableCarLauncher -> getString(R.string.onb_summary_launcher_registered)
         else -> null
+    }
+
+    private fun startSafetyConsentCountdown() {
+        val accept = findViewById<MaterialCheckBox>(R.id.onb_safety_accept)
+        if (accept.isEnabled || safetyCountdown != null) return
+        safetyCountdown = object : CountDownTimer(3_000L, 250L) {
+            override fun onTick(millisUntilFinished: Long) {
+                if (step == STEP_SAFETY && !accept.isEnabled) {
+                    val seconds = kotlin.math.ceil(millisUntilFinished / 1_000.0).toInt().coerceAtLeast(1)
+                    accept.text = getString(R.string.nextplay_safety_accept_countdown, seconds)
+                }
+            }
+            override fun onFinish() {
+                safetyCountdown = null
+                accept.isEnabled = true
+                accept.text = getString(R.string.nextplay_safety_accept)
+            }
+        }.start()
     }
 
     private fun onNext() {
