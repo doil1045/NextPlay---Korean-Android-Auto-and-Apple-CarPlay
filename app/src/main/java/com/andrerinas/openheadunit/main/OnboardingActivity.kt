@@ -106,6 +106,9 @@ class OnboardingActivity : BaseActivity() {
 
     private var step = STEP_SAFETY
     private var safetyCountdown: CountDownTimer? = null
+    private var profileAutoConnectCountdown: CountDownTimer? = null
+    private val nextPlayProfiles by lazy { com.andrerinas.openheadunit.utils.NextPlayProfiles(this) }
+    private var profileAutoConnectScheduled = false
     private var isBinding = false
     // The launcher switch asked the system for the home role and the answer is not in yet, so
     // enableCarLauncher is not written until the role is confirmed held (see resolveLauncherRequest).
@@ -312,6 +315,8 @@ class OnboardingActivity : BaseActivity() {
         audioStep?.release()
         safetyCountdown?.cancel()
         safetyCountdown = null
+        profileAutoConnectCountdown?.cancel()
+        profileAutoConnectCountdown = null
         super.onDestroy()
     }
 
@@ -412,6 +417,8 @@ class OnboardingActivity : BaseActivity() {
                 if (step == STEP_SAFETY) nextBtn.isEnabled = checked
             }
         }
+
+        bindNextPlayProfiles()
 
         // --- Platform: Android Auto / Apple CarPlay / Both ---
         val platformGroup = findViewById<MaterialButtonToggleGroup>(R.id.onb_platform_group)
@@ -735,11 +742,16 @@ class OnboardingActivity : BaseActivity() {
         nextBtn.text = getString(if (step == STEP_COUNT - 1) R.string.onb_ready_finish else R.string.onb_next)
         nextBtn.isEnabled = !restoringSettings && when (step) {
             STEP_SAFETY -> findViewById<MaterialCheckBox>(R.id.onb_safety_accept).isChecked
+            STEP_PROFILES -> true
             STEP_CONNECTION -> settings.connectionModes.isNotEmpty()
             STEP_VIDEO -> videoJob?.isActive != true
             else -> true
         }
         if (step == STEP_SAFETY) startSafetyConsentCountdown()
+        if (step == STEP_PROFILES) {
+            renderNextPlayProfiles()
+            scheduleProfileAutoConnectIfEligible()
+        }
         if (step == STEP_CONNECTION) updateConnectionPlatformVisibility()
         if (step == STEP_CARPLAY) updateCarPlayStep()
         if (step == STEP_READY) findViewById<TextView>(R.id.onb_ready_summary).text = summaryText()
@@ -866,6 +878,179 @@ class OnboardingActivity : BaseActivity() {
         CarLauncherManager.isDefaultLauncher(this) -> getString(R.string.onb_summary_launcher_home)
         settings.enableCarLauncher -> getString(R.string.onb_summary_launcher_registered)
         else -> null
+    }
+
+
+    // --- NextPlay profiles ---
+
+    private fun bindNextPlayProfiles() {
+        val root = findViewById<View>(R.id.onb_profiles_root)
+        root.setOnTouchListener { _, event ->
+            if (event.action == android.view.MotionEvent.ACTION_DOWN) cancelProfileAutoConnect()
+            false
+        }
+        findViewById<MaterialButton>(R.id.onb_profile_create).setOnClickListener {
+            cancelProfileAutoConnect()
+            showCreateProfileDialog()
+        }
+        findViewById<MaterialButton>(R.id.onb_profile_add_phone).setOnClickListener {
+            cancelProfileAutoConnect()
+            showAddPhoneDialog()
+        }
+    }
+
+    private fun renderNextPlayProfiles() {
+        val list = findViewById<LinearLayout>(R.id.onb_profiles_list)
+        list.removeAllViews()
+        val selectedId = nextPlayProfiles.selectedId()
+        val profiles = nextPlayProfiles.all()
+        profiles.forEach { profile ->
+            val button = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = "${profile.icon}  ${profile.name}  ·  등록 휴대폰 ${profile.devices.size}대"
+                isAllCaps = false
+                isCheckable = true
+                isChecked = profile.id == selectedId
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(6) }
+                setOnClickListener {
+                    cancelProfileAutoConnect()
+                    nextPlayProfiles.select(profile.id)
+                    renderNextPlayProfiles()
+                    scheduleProfileAutoConnectIfEligible()
+                }
+                setOnLongClickListener {
+                    cancelProfileAutoConnect()
+                    if (!profile.guest) showProfileActions(profile.id)
+                    true
+                }
+            }
+            list.addView(button)
+        }
+        val selected = profiles.firstOrNull { it.id == selectedId }
+        findViewById<TextView>(R.id.onb_profile_status).text = when {
+            selected == null -> "프로필을 선택해 주세요."
+            selected.devices.isEmpty() -> "이 프로필에는 등록된 휴대폰이 없습니다. 휴대폰을 등록하면 자동 연결을 사용할 수 있습니다."
+            else -> "자동 연결 대기 중 · ${selected.devices.size}대의 휴대폰 등록됨"
+        }
+    }
+
+    private fun showCreateProfileDialog() {
+        val name = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "프로필 이름"
+            singleLine = true
+        }
+        val icon = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "아이콘 (예: 🚗)"
+            singleLine = true
+            setText("👤")
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(name)
+            addView(icon)
+        }
+        MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
+            .setTitle("새 프로필")
+            .setView(content)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton("만들기") { _, _ ->
+                val created = runCatching {
+                    nextPlayProfiles.create(name.text?.toString().orEmpty(), icon.text?.toString().orEmpty())
+                }.getOrNull()
+                if (created == null) Toast.makeText(this, "프로필 이름을 입력해 주세요.", Toast.LENGTH_SHORT).show()
+                else {
+                    nextPlayProfiles.select(created.id)
+                    renderNextPlayProfiles()
+                }
+            }
+            .show()
+    }
+
+    private fun showProfileActions(profileId: String) {
+        val profile = nextPlayProfiles.all().firstOrNull { it.id == profileId } ?: return
+        val actions = arrayOf("이름 및 아이콘 변경", "프로필 삭제")
+        MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
+            .setTitle(profile.name)
+            .setItems(actions) { _, which ->
+                if (which == 0) showEditProfileDialog(profile)
+                else MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
+                    .setTitle("프로필 삭제")
+                    .setMessage("${profile.name} 프로필을 삭제할까요? 등록된 휴대폰 정보도 함께 삭제됩니다.")
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton("삭제") { _, _ ->
+                        nextPlayProfiles.delete(profile.id)
+                        renderNextPlayProfiles()
+                    }.show()
+            }.show()
+    }
+
+    private fun showEditProfileDialog(profile: com.andrerinas.openheadunit.utils.NextPlayProfiles.Profile) {
+        val name = com.google.android.material.textfield.TextInputEditText(this).apply { setText(profile.name); singleLine = true }
+        val icon = com.google.android.material.textfield.TextInputEditText(this).apply { setText(profile.icon); singleLine = true }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(name); addView(icon)
+        }
+        MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
+            .setTitle("프로필 수정")
+            .setView(content)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton("저장") { _, _ ->
+                runCatching { nextPlayProfiles.rename(profile.id, name.text?.toString().orEmpty(), icon.text?.toString().orEmpty()) }
+                renderNextPlayProfiles()
+            }.show()
+    }
+
+    private fun showAddPhoneDialog() {
+        val selected = nextPlayProfiles.all().firstOrNull { it.id == nextPlayProfiles.selectedId() } ?: return
+        val address = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "예: AA:BB:CC:DD:EE:FF"
+            singleLine = true
+        }
+        MaterialAlertDialogBuilder(this, R.style.DarkAlertDialog)
+            .setTitle("${selected.name} · 휴대폰 등록")
+            .setMessage("휴대폰의 블루투스 MAC 주소를 입력해 주세요. 휴대폰은 여러 대 등록할 수 있습니다.")
+            .setView(address)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton("등록") { _, _ ->
+                val added = runCatching { nextPlayProfiles.addDevice(selected.id, address.text?.toString().orEmpty()) }.isSuccess
+                Toast.makeText(this, if (added) "휴대폰을 등록했습니다." else "올바른 블루투스 MAC 주소를 입력해 주세요.", Toast.LENGTH_LONG).show()
+                renderNextPlayProfiles()
+            }.show()
+    }
+
+    private fun cancelProfileAutoConnect() {
+        profileAutoConnectCountdown?.cancel()
+        profileAutoConnectCountdown = null
+        profileAutoConnectScheduled = false
+    }
+
+    private fun scheduleProfileAutoConnectIfEligible() {
+        if (step != STEP_PROFILES || profileAutoConnectScheduled) return
+        val profile = nextPlayProfiles.all().firstOrNull { it.id == nextPlayProfiles.selectedId() } ?: return
+        if (profile.devices.isEmpty()) return
+        profileAutoConnectScheduled = true
+        profileAutoConnectCountdown = object : CountDownTimer(5_000L, 1_000L) {
+            override fun onTick(millisUntilFinished: Long) = Unit
+            override fun onFinish() {
+                profileAutoConnectCountdown = null
+                profileAutoConnectScheduled = false
+                if (step != STEP_PROFILES || isFinishing || isDestroyed) return
+                val current = nextPlayProfiles.all().firstOrNull { it.id == nextPlayProfiles.selectedId() } ?: return
+                val target = current.lastUsedDevice?.takeIf { it in current.devices } ?: current.devices.firstOrNull() ?: return
+                // Feed the selected profile's most recently used paired phone into the app's
+                // existing Bluetooth discovery/auto-connect path.
+                settings.bluetoothAddress = target
+                nextPlayProfiles.markUsed(current.id, target)
+                settings.commit()
+                startActivity(Intent(this@OnboardingActivity, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                finish()
+            }
+        }.start()
     }
 
     private fun startSafetyConsentCountdown() {
