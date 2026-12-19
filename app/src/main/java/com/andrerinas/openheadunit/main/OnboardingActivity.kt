@@ -401,6 +401,7 @@ class OnboardingActivity : BaseActivity() {
         findViewById<TextView>(R.id.onb_safety_text).text =
             Html.fromHtml(getString(R.string.nextplay_safety_warning))
         settings.hasAcceptedDisclaimer = false
+        settings.hasAcceptedDisclaimer = false
         findViewById<MaterialCheckBox>(R.id.onb_safety_accept).apply {
             isChecked = false
             isEnabled = false
